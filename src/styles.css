@@ -700,6 +700,128 @@ tr.qualified td:first-child {
   margin: 0;
 }
 
+/* ---------- Turnierbaum ---------- */
+
+.tournament-tabs {
+  align-self: flex-start;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .tournament-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    align-self: stretch;
+  }
+  .tournament-tabs a {
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  .hide-sm {
+    display: none;
+  }
+}
+.bracket-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bracket-view.is-full {
+  background: var(--bg);
+  padding: 28px 32px;
+  overflow: auto;
+}
+.bracket-scroll {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.bk {
+  position: relative;
+  transform-origin: top left;
+}
+.bk-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bk-lines path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.bk-lines path.on {
+  stroke: var(--accent);
+}
+.bk-head {
+  position: absolute;
+  top: 0;
+  line-height: 24px;
+}
+.bk-head.current {
+  color: var(--accent);
+}
+.bk-node {
+  position: absolute;
+  display: flex;
+}
+.bk-node .match-card {
+  flex: 1;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 12px;
+}
+.bk-node .match-card .line {
+  padding: 2px 0;
+}
+.bk-node .match-card .line > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-node.bye {
+  opacity: 0.55;
+}
+.bk-champ {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+}
+.bk-champ strong {
+  font-family: var(--display);
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-champ.has {
+  border: 2px solid var(--accent);
+  background: var(--active, var(--surface2));
+}
+.bk-champ.has strong {
+  font-size: 24px;
+  color: var(--hl);
+}
+
+.board-swap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.board-swap select {
+  min-height: 40px;
+  font-size: 14px;
+}
+
 .match-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

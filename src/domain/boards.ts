@@ -43,8 +43,11 @@ export function playOrder(t: Tournament): (p: MatchPlan) => number {
  *
  * - Laufende Spiele bleiben auf ihrem Board.
  * - Ein gespeicherter Platz („als Nächstes auf Board 2“) bleibt stabil.
- * - Freie Boards bekommen der Reihe nach das nächste bereite Spiel, bei dem
- *   kein Teilnehmer gerade woanders spielt oder schon aufgerufen ist.
+ * - Ein freies Board bekommt das Spiel, das gerade am dringendsten ist –
+ *   unabhängig von der Gruppe: zuerst Spieler, die bisher am wenigsten
+ *   gespielt haben, dann die Gruppe, die am weitesten zurückliegt, dann wer
+ *   am längsten Pause hat. Niemand wird gleichzeitig auf zwei Boards
+ *   aufgerufen. In der K.O.-Runde gilt die Reihenfolge des Turnierbaums.
  */
 export function planBoards(t: Tournament, matches: ResolvedMatch[]): BoardPlan {
   const count = boardCount(t)
@@ -55,17 +58,48 @@ export function planBoards(t: Tournament, matches: ResolvedMatch[]): BoardPlan {
   const unsaved: { matchId: ID; board: number }[] = []
   const busy = new Set<ID>()
   const valid = (b: unknown): b is number => typeof b === 'number' && Number.isInteger(b) && b >= 1 && b <= count
-  const occupy = (m: ResolvedMatch) => {
+  const isBusy = (m: ResolvedMatch) => (!!m.a && busy.has(m.a)) || (!!m.b && busy.has(m.b))
+
+  // Wie viel jeder schon gespielt hat und wann zuletzt; wie weit jede Gruppe ist
+  const played = new Map<ID, number>()
+  const lastSeen = new Map<ID, number>()
+  const groupLoad = new Map<ID, number>()
+  const count1 = (m: ResolvedMatch) => {
+    for (const id of [m.a, m.b]) if (id) played.set(id, (played.get(id) ?? 0) + 1)
+    const g = m.plan.groupId
+    if (g) groupLoad.set(g, (groupLoad.get(g) ?? 0) + 1)
+  }
+  for (const m of matches) {
+    if (m.status !== 'done' && m.status !== 'live') continue
+    count1(m)
+    const at = m.state?.updatedAt ?? 0
+    for (const id of [m.a, m.b]) if (id) lastSeen.set(id, Math.max(lastSeen.get(id) ?? 0, at))
+  }
+  const occupy = (m: ResolvedMatch, counted: boolean) => {
     if (m.a) busy.add(m.a)
     if (m.b) busy.add(m.b)
+    if (!counted) count1(m)
   }
-  const isBusy = (m: ResolvedMatch) => (!!m.a && busy.has(m.a)) || (!!m.b && busy.has(m.b))
+  /** Dringlichkeit: kleiner = zuerst */
+  const need = (m: ResolvedMatch): number[] => {
+    if (m.plan.stage === 'ko' || m.plan.stage === 'third') return [0, 0, 0, 0, order(m.plan)]
+    const pa = played.get(m.a ?? '') ?? 0
+    const pb = played.get(m.b ?? '') ?? 0
+    const rest = Math.max(lastSeen.get(m.a ?? '') ?? 0, lastSeen.get(m.b ?? '') ?? 0)
+    return [Math.max(pa, pb), pa + pb, groupLoad.get(m.plan.groupId ?? '') ?? 0, rest, order(m.plan)]
+  }
+  const byNeed = (x: ResolvedMatch, y: ResolvedMatch) => {
+    const a = need(x)
+    const b = need(y)
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
+    return 0
+  }
 
   // 1) laufende Spiele
   const live = sorted.filter((m) => m.status === 'live')
   const liveWithout: ResolvedMatch[] = []
   for (const m of live) {
-    occupy(m)
+    occupy(m, true)
     const b = m.state?.board
     if (valid(b) && !slots[b - 1].live) {
       slots[b - 1].live = m
@@ -73,7 +107,7 @@ export function planBoards(t: Tournament, matches: ResolvedMatch[]): BoardPlan {
     } else liveWithout.push(m)
   }
   for (const m of liveWithout) {
-    const slot = slots.find((s) => !s.live)
+    const slot = slots.find((x) => !x.live)
     if (!slot) continue
     slot.live = m
     boardOf[m.plan.id] = slot.board
@@ -88,21 +122,37 @@ export function planBoards(t: Tournament, matches: ResolvedMatch[]): BoardPlan {
     if (valid(b) && !slots[b - 1].live && !slots[b - 1].next) {
       slots[b - 1].next = m
       boardOf[m.plan.id] = b
-      occupy(m)
+      occupy(m, false)
     } else open.push(m)
   }
 
-  // 3) freie Boards auffüllen
+  // 3) freie Boards nach Dringlichkeit auffüllen
   for (const slot of slots) {
     if (slot.live || slot.next) continue
-    const i = open.findIndex((m) => !isBusy(m))
-    if (i < 0) continue
-    const [m] = open.splice(i, 1)
+    const candidates = open.filter((m) => !isBusy(m)).sort(byNeed)
+    const m = candidates[0]
+    if (!m) continue
+    open.splice(open.indexOf(m), 1)
     slot.next = m
     boardOf[m.plan.id] = slot.board
-    occupy(m)
+    occupy(m, false)
     unsaved.push({ matchId: m.plan.id, board: slot.board })
   }
 
-  return { count, slots, boardOf, queue: open, unsaved }
+  return { count, slots, boardOf, queue: open.sort(byNeed), unsaved }
+}
+
+/** Spiele, die statt des eingeplanten auf diesem Board gespielt werden könnten. */
+export function alternativesFor(plan: BoardPlan, board: number): ResolvedMatch[] {
+  const slot = plan.slots[board - 1]
+  if (!slot || slot.live) return []
+  const busy = new Set<ID>()
+  for (const x of plan.slots) {
+    if (x.board === board) continue
+    for (const m of [x.live, x.next]) {
+      if (m?.a) busy.add(m.a)
+      if (m?.b) busy.add(m.b)
+    }
+  }
+  return plan.queue.filter((m) => !(m.a && busy.has(m.a)) && !(m.b && busy.has(m.b)))
 }

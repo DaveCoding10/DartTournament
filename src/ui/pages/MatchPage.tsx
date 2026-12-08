@@ -616,14 +616,14 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
     store.saveMatch({ ...state, startSide: side, board, updatedAt: Date.now() }).catch(reportSaveError)
     // anderes Board gewählt: das dort eingeplante Spiel tauscht den Platz
     const other = tv.boards.slots[board - 1]?.next
-    if (board !== planned && other && other.plan.id !== mid) store.setMatchBoard(tv.t.id, other.plan.id, planned ?? null).catch(reportSaveError)
+    if (board !== planned && other && other.plan.id !== mid) store.setMatchBoards(tv.t.id, [{ matchId: other.plan.id, board: planned ?? null }]).catch(reportSaveError)
   }
   const myBoard = state.board && state.board <= tv.boards.count ? state.board : (planned ?? 1)
   const reopen = () => {
     save(state.visits.slice(0, -1))
     // das für dieses Board schon aufgerufene Spiel wieder freigeben
     const following = tv.boards.slots[myBoard - 1]?.next
-    if (following && !following.view?.started) store.setMatchBoard(tv.t.id, following.plan.id, null).catch(reportSaveError)
+    if (following && !following.view?.started) store.setMatchBoards(tv.t.id, [{ matchId: following.plan.id, board: null }]).catch(reportSaveError)
   }
   const reopenable = view.finished && canReopen(tv, mid)
   const legNo = view.current ? (view.withSets ? `Satz ${view.current.set + 1} · Leg ${view.current.legInSet + 1}` : `Leg ${view.current.index + 1}`) : 'Beendet'

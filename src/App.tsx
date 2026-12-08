@@ -1,6 +1,7 @@
 import { HashRouter, Link, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { StoreProvider, useAuth, useStore } from './store/StoreContext'
 import { Logo } from './ui/components'
+import { BracketPage } from './ui/pages/BracketPage'
 import { CreatePage } from './ui/pages/CreatePage'
 import { HomePage } from './ui/pages/HomePage'
 import { LoginPage } from './ui/pages/LoginPage'
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/anmelden" element={<LoginPage />} />
             <Route path="/statistik" element={<StatsPage />} />
             <Route path="/t/:id" element={<TournamentPage />} />
+            <Route path="/t/:id/baum" element={<BracketPage />} />
             <Route path="/t/:id/statistik" element={<StatsPage />} />
             <Route path="/t/:id/spiel/:mid" element={<MatchPage />} />
             <Route path="*" element={<div className="page-loading">Seite nicht gefunden.</div>} />

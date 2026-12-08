@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { average, doubleRate, firstNine, type StatLine } from '../../domain/stats'
 import { allTimeStats, tournamentStats, type StatsBy, type TournamentView } from '../../domain/tournament'
 import { useAllTournamentViews, useTournamentView } from '../../store/StoreContext'
-import { Segmented } from '../components'
+import { Segmented, TournamentTabs } from '../components'
 import { dateDe, fmt2, pct } from '../format'
 import { recordTiles } from '../records'
 
@@ -121,14 +121,14 @@ function StatsTable({ lines, who }: { lines: StatLine[]; who: string }) {
   )
 }
 
-function StatsBody({ lines, by, setBy, teamsAvailable, title, eyebrow, back }: {
+function StatsBody({ lines, by, setBy, teamsAvailable, title, eyebrow, nav }: {
   lines: StatLine[]
   by: StatsBy
   setBy: (b: StatsBy) => void
   teamsAvailable: boolean
   title: string
   eyebrow: string
-  back?: ReactNode
+  nav?: ReactNode
 }) {
   const tiles = recordTiles(lines)
   return (
@@ -150,9 +150,9 @@ function StatsBody({ lines, by, setBy, teamsAvailable, title, eyebrow, back }: {
               onChange={setBy}
             />
           )}
-          {back}
         </div>
       </div>
+      {nav}
       {tiles.length > 0 ? (
         <section aria-labelledby="best" className="stack">
           <h2 id="best">Bestwerte</h2>
@@ -193,11 +193,7 @@ function TournamentStats({ tv }: { tv: TournamentView }) {
       teamsAvailable={tv.t.mode === 'team'}
       eyebrow={`Statistiken · ${dateDe(tv.t.date)}`}
       title={tv.t.name}
-      back={
-        <Link className="btn" to={`/t/${tv.t.id}`}>
-          Zum Turnierplan
-        </Link>
-      }
+      nav={<TournamentTabs tv={tv} />}
     />
   )
 }

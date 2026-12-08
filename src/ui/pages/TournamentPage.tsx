@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
-import { MAX_BOARDS } from '../../domain/boards'
+import { alternativesFor, MAX_BOARDS } from '../../domain/boards'
 import { koRoundName, type TournamentView } from '../../domain/tournament'
 import { useAuth, useStore, useTournamentView } from '../../store/StoreContext'
-import { MatchCard, reportSaveError, Stepper } from '../components'
+import type { BoardChange } from '../../store/types'
+import { MatchCard, reportSaveError, sideName, Stepper, TournamentTabs } from '../components'
 import { dateDe, fmt2, FORMAT_LABEL, matchSummary } from '../format'
 
 function name(tv: TournamentView, id: string) {
@@ -89,37 +90,78 @@ function GroupSection({ tv }: { tv: TournamentView }) {
   )
 }
 
-function Bracket({ tv }: { tv: TournamentView }) {
-  const ko = tv.matches.filter((m) => m.plan.stage === 'ko')
-  const third = tv.matches.find((m) => m.plan.stage === 'third')
-  const rounds = [...new Set(ko.map((m) => m.plan.round))].sort((a, b) => a - b)
-  const last = rounds[rounds.length - 1]
+/** Kurzer Stand der K.O.-Runde mit Link zum Turnierbaum */
+function KoSection({ tv }: { tv: TournamentView }) {
+  const ko = tv.matches.filter((m) => m.plan.stage === 'ko' || m.plan.stage === 'third')
+  const open = ko.filter((m) => m.status !== 'done' && m.status !== 'bye')
+  const started = open.filter((m) => m.status === 'live' || m.status === 'ready')
+  const groups = tv.t.settings.format === 'groups'
+  const firstCount = ko.filter((m) => m.plan.stage === 'ko' && m.plan.round === 0).length
+  const round = started.length ? Math.min(...started.map((m) => m.plan.round)) : null
+  // Spiel um Platz 3 vor dem Finale
+  const current = (round === null ? [] : started.filter((m) => m.plan.round === round || (m.plan.stage === 'third' && m.plan.round - 1 === round))).sort(
+    (a, b) => Number(a.plan.stage === 'ko') - Number(b.plan.stage === 'ko') || a.plan.index - b.plan.index,
+  )
+  const roundSize = (r: number) => ko.filter((m) => m.plan.stage === 'ko' && m.plan.round === r).length
+  const roundName = [...new Set(current.map((m) => (m.plan.stage === 'third' ? 'Spiel um Platz 3' : koRoundName(roundSize(m.plan.round)))))].join(' und ')
+  const doneCount = ko.filter((m) => m.status === 'done').length
+  const playable = ko.filter((m) => m.status !== 'bye').length
+  const text = tv.champion
+    ? `Turniersieger: ${name(tv, tv.champion)}`
+    : current.length
+      ? `Jetzt: ${roundName} · ${doneCount} von ${playable} K.O.-Spielen gespielt`
+      : groups
+        ? `Beginnt nach der Gruppenphase (${koRoundName(firstCount)})`
+        : `${doneCount} von ${playable} Spielen gespielt`
   return (
-    <section className="card stack" aria-labelledby="bracket">
-      <h2 id="bracket">{tv.t.settings.format === 'groups' ? 'K.O.-Runde' : 'Turnierbaum'}</h2>
-      <div style={{ overflowX: 'auto' }}>
-        <div className="bracket">
-          {rounds.map((r) => {
-            const ms = ko.filter((m) => m.plan.round === r)
-            return (
-              <div key={r} className="bracket-col">
-                <h3 className="col-title">{koRoundName(ms.length)}</h3>
-                <div className="col-body" style={r === last ? { justifyContent: 'center' } : undefined}>
-                  {ms.map((m) => (
-                    <MatchCard key={m.plan.id} tv={tv} m={m} />
-                  ))}
-                  {r === last && third && (
-                    <div style={{ marginTop: 24 }}>
-                      <MatchCard tv={tv} m={third} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
+    <section className="card stack" aria-labelledby="ko">
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div>
+          <h2 id="ko">{groups ? 'K.O.-Runde' : 'Turnierbaum'}</h2>
+          <span className="muted" style={{ fontSize: 14 }}>
+            {text}
+          </span>
         </div>
+        <Link className="btn primary" to={`/t/${tv.t.id}/baum`}>
+          Turnierbaum öffnen
+        </Link>
       </div>
+      {current.length > 0 && (
+        <div className="match-grid">
+          {current.map((m) => (
+            <MatchCard key={m.plan.id} tv={tv} m={m} />
+          ))}
+        </div>
+      )}
     </section>
+  )
+}
+
+/** Anderes bereites Spiel auf dieses Board holen */
+function SwapMatch({ tv, board }: { tv: TournamentView; board: number }) {
+  const store = useStore()
+  const options = alternativesFor(tv.boards, board)
+  if (!options.length) return null
+  const planned = tv.boards.slots[board - 1]?.next
+  const choose = (matchId: string) => {
+    if (!matchId) return
+    const changes: BoardChange[] = [{ matchId, board }]
+    if (planned) changes.push({ matchId: planned.plan.id, board: null })
+    store.setMatchBoards(tv.t.id, changes).catch(reportSaveError)
+  }
+  const who = (m: (typeof options)[number]) => `${sideName(tv, m.a, m.plan.a)} – ${sideName(tv, m.b, m.plan.b)}`
+  return (
+    <label className="board-swap">
+      <span className="muted">Anderes Spiel auf Board {board}:</span>
+      <select className="input" value="" onChange={(e) => choose(e.target.value)}>
+        <option value="">{planned ? 'Spiel tauschen …' : 'Spiel wählen …'}</option>
+        {options.map((m) => (
+          <option key={m.plan.id} value={m.plan.id}>
+            {m.plan.label}: {who(m)}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -164,6 +206,7 @@ function BoardsSection({ tv }: { tv: TournamentView }) {
                 </span>
               </div>
               {m ? <MatchCard tv={tv} m={m} showBoard={false} /> : <div className="free">Gerade kein Spiel bereit – es wird auf andere Ergebnisse gewartet.</div>}
+              {canEdit && !slot.live && <SwapMatch tv={tv} board={slot.board} />}
             </div>
           )
         })}
@@ -173,7 +216,7 @@ function BoardsSection({ tv }: { tv: TournamentView }) {
           <h3 className="col-title">Danach ({queue.length})</h3>
           <div className="match-grid">
             {queue.slice(0, 6).map((m) => (
-              <MatchCard key={m.plan.id} tv={tv} m={m} compact />
+              <MatchCard key={m.plan.id} tv={tv} m={m} />
             ))}
           </div>
         </div>
@@ -194,6 +237,8 @@ export function TournamentPage() {
       </main>
     )
 
+  // Sobald die Gruppenphase vorbei ist, steht die K.O.-Runde oben
+  const koFirst = tv.t.settings.format === 'ko' || (tv.t.settings.format === 'groups' && tv.t.groups.every((g) => tv.groupComplete[g.id]))
   const placeLabel = (rank: number) => (rank === 1 ? 'Sieger' : `${rank}. Platz`)
 
   return (
@@ -206,15 +251,8 @@ export function TournamentPage() {
             {tv.t.mode === 'team' ? 'Zweier-Teams' : 'Einzel'} · {FORMAT_LABEL[tv.t.settings.format]} · {matchSummary(tv.t.settings)}
           </p>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <Link className="btn" to={`/t/${tv.t.id}/statistik`}>
-            Statistiken
-          </Link>
-          <a className="btn" href={`#/t/${tv.t.id}/tv`} target="_blank" rel="noreferrer">
-            TV-Ansicht öffnen
-          </a>
-        </div>
       </div>
+      <TournamentTabs tv={tv} />
 
       {tv.finished && tv.placements.length > 0 && (
         <section className="card stack" aria-labelledby="final">
@@ -232,8 +270,9 @@ export function TournamentPage() {
 
       {!tv.finished && <BoardsSection tv={tv} />}
 
+      {koFirst && <KoSection tv={tv} />}
       {tv.t.groups.length > 0 && <GroupSection tv={tv} />}
-      {tv.t.settings.format !== 'league' && <Bracket tv={tv} />}
+      {tv.t.settings.format !== 'league' && !koFirst && <KoSection tv={tv} />}
     </main>
   )
 }

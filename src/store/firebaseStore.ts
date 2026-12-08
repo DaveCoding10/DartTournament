@@ -70,9 +70,13 @@ export function createFirebaseStore(config: FirebaseOptions): Store {
     async saveMatch(m) {
       await setDoc(doc(mCol(m.tid), m.id), m)
     },
-    async setMatchBoard(tid, matchId, board) {
-      // nur dieses Feld schreiben, damit parallel eingetragene Würfe nicht überschrieben werden
-      await setDoc(doc(mCol(tid), matchId), { id: matchId, tid, board, updatedAt: Date.now() }, { merge: true })
+    async setMatchBoards(tid, changes) {
+      // nur das Board-Feld schreiben, damit parallel eingetragene Würfe nicht überschrieben werden;
+      // alle Änderungen in einem Schritt, damit kein Zwischenstand sichtbar wird
+      const batch = writeBatch(db)
+      const now = Date.now()
+      for (const { matchId, board } of changes) batch.set(doc(mCol(tid), matchId), { id: matchId, tid, board, updatedAt: now }, { merge: true })
+      await batch.commit()
     },
     subscribeAuth: (cb) => onAuthStateChanged(auth, (u) => cb(u ? { email: u.email ?? '' } : null)),
     async signIn(email, password) {

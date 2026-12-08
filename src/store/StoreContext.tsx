@@ -89,15 +89,14 @@ export function useTournamentView(id: ID): { tv: TournamentView | null | undefin
   // so bleibt „als Nächstes auf Board 2“ stabil und alle Geräte sehen dasselbe.
   useEffect(() => {
     if (!tv || !canEdit) return
-    for (const { matchId, board } of tv.boards.unsaved) {
-      const key = `${tv.t.id}/${matchId}/${board}`
-      if (boardWrites.has(key)) continue
-      boardWrites.add(key)
-      store
-        .setMatchBoard(tv.t.id, matchId, board)
-        .then(() => boardWrites.delete(key))
-        .catch((e) => console.error('Board speichern:', e))
-    }
+    const changes = tv.boards.unsaved.filter(({ matchId, board }) => !boardWrites.has(`${tv.t.id}/${matchId}/${board}`))
+    if (!changes.length) return
+    const keys = changes.map(({ matchId, board }) => `${tv.t.id}/${matchId}/${board}`)
+    keys.forEach((k) => boardWrites.add(k))
+    store
+      .setMatchBoards(tv.t.id, changes)
+      .then(() => keys.forEach((k) => boardWrites.delete(k)))
+      .catch((e) => console.error('Board speichern:', e))
   }, [tv, canEdit, store])
 
   return { tv, states: states ?? {} }

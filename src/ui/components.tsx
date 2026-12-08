@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import type { MatchStatus, ResolvedMatch, TournamentView } from '../domain/tournament'
 import type { ID, Source } from '../domain/types'
 
@@ -174,5 +174,22 @@ export function reportSaveError(e: unknown) {
     code === 'permission-denied'
       ? 'Speichern nicht erlaubt. Bist du als Veranstalter angemeldet und steht deine E-Mail-Adresse in den Firestore-Regeln?'
       : `Speichern fehlgeschlagen: ${(e as Error)?.message ?? e}`,
+  )
+}
+
+/** Reiter innerhalb eines Turniers */
+export function TournamentTabs({ tv }: { tv: TournamentView }) {
+  const id = tv.t.id
+  return (
+    <nav className="tabs tournament-tabs" aria-label="Turnier">
+      <NavLink to={`/t/${id}`} end>
+        Übersicht
+      </NavLink>
+      {tv.t.settings.format !== 'league' && <NavLink to={`/t/${id}/baum`}>Turnierbaum</NavLink>}
+      <NavLink to={`/t/${id}/statistik`}>Statistiken</NavLink>
+      <a href={`#/t/${id}/tv`} target="_blank" rel="noreferrer">
+        TV<span className="hide-sm">-Ansicht</span> ↗
+      </a>
+    </nav>
   )
 }

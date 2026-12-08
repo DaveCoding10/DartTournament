@@ -6,6 +6,11 @@ export interface AuthUser {
 
 export type Unsubscribe = () => void
 
+export interface BoardChange {
+  matchId: ID
+  board: number | null
+}
+
 export interface Store {
   kind: 'local' | 'firebase'
   /** true = Bearbeiten nur nach Anmeldung (Firebase-Modus) */
@@ -18,8 +23,8 @@ export interface Store {
   saveTournament(t: Tournament): Promise<void>
   deleteTournament(id: ID): Promise<void>
   saveMatch(m: MatchState): Promise<void>
-  /** Setzt nur das Board eines Spiels (legt das Dokument an, falls es fehlt). */
-  setMatchBoard(tid: ID, matchId: ID, board: number | null): Promise<void>
+  /** Setzt nur die Boards von Spielen – alle auf einmal (legt fehlende Dokumente an). */
+  setMatchBoards(tid: ID, changes: BoardChange[]): Promise<void>
   subscribeAuth(cb: (user: AuthUser | null) => void): Unsubscribe
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>

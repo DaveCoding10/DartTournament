@@ -332,3 +332,31 @@ describe('Boards', () => {
     expect(tv.boards.queue.map((m) => m.plan.id)).toEqual(['ko0-0'])
   })
 })
+
+describe('Boards nach Bedarf', () => {
+  it('startet in jeder Gruppe gleichzeitig, statt eine Gruppe zu bevorzugen', () => {
+    const ps = players(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    const t = createTournament({ name: 'x', date: '2027-01-02', mode: 'single', players: ps, participants: singles(ps), settings: settings({ format: 'groups', boards: 2 }) }, 't')
+    const tv = deriveTournament(t, {})
+    expect(tv.boards.slots.map((s) => s.next!.plan.groupId).sort()).toEqual(['g0', 'g1'])
+  })
+
+  it('gibt Spielern mit weniger Spielen den Vorrang (Pause für die, die gerade gespielt haben)', () => {
+    const ps = players(['A', 'B', 'C', 'D', 'E', 'F'])
+    const t = createTournament({ name: 'x', date: '2027-01-02', mode: 'single', players: ps, participants: singles(ps), settings: settings({ format: 'league', boards: 2 }) }, 't')
+    let tv = deriveTournament(t, {})
+    const [m1, m2] = tv.boards.slots.map((s) => s.next!.plan.id)
+    let states: Record<string, MatchState> = {
+      [m1]: { id: m1, tid: 't', startSide: 0, visits: [], board: 1, updatedAt: 1 },
+      [m2]: { id: m2, tid: 't', startSide: 0, visits: [], board: 2, updatedAt: 1 },
+    }
+    tv = deriveTournament(t, states)
+    states = { ...states, [m1]: { ...playMatch(tv, m1, 0), board: 1 } }
+    tv = deriveTournament(t, states)
+    const next = tv.boards.slots[0].next!
+    const justPlayed = [tv.byId[m1].a, tv.byId[m1].b]
+    // die beiden, die noch gar nicht gespielt haben, kommen zuerst
+    expect(justPlayed).not.toContain(next.a)
+    expect(justPlayed).not.toContain(next.b)
+  })
+})

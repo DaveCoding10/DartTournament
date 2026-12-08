@@ -4,12 +4,12 @@ Web-App für Dart-Turniere unter Freunden – läuft im Browser auf Laptop, Tabl
 
 - Turniere im **Einzel** oder mit **Zweier-Teams** (ausgelost oder selbst zusammengestellt)
 - **Animierte Auslosung**: ein Los nach dem anderen wird aus dem Lostopf gezogen und landet in Gruppe, Paarung oder Team
-- Spielen auf **mehreren Dartscheiben (Boards)**: freie Boards bekommen automatisch das nächste Spiel („Als Nächstes auf Board 2: Anna gegen Ben“)
+- Spielen auf **mehreren Dartscheiben (Boards)**: ein freies Board bekommt automatisch das Spiel, wo gerade Bedarf ist – gruppenübergreifend („Als Nächstes auf Board 2: Anna gegen Ben“)
 - Formate: **K.O.-System** (mit Freilosen und Spiel um Platz 3), **Gruppen + K.O.**, **Jeder gegen jeden**
 - Spielformat: 301 / 501 / 701, Straight/Double In, Double/Master/Straight Out, Best of Legs, Sätze
 - Punkte-Eingabe **pro Aufnahme** (Schnelltasten, Ziffernblock, Tastatur) oder **pro Dart**, im Spiel umschaltbar
 - Live-Werte im Spiel: Restpunkte, Finish-Weg, 3-Dart-Average, First-9-Average, Doppelquote, 100+/140+/180er
-- Turnierplan mit Tabellen und Turnierbaum, Endstand
+- Turnierplan mit Tabellen und Endstand, **Turnierbaum als eigene Ansicht** (mit Linien, Sieger und Vollbild für den Fernseher)
 - Statistiken je Turnier und über alle Turniere (Spieler und Teams), Bestwerte und Rekorde
 - **TV-Ansicht** für den Fernseher
 - Alles wird automatisch gespeichert, alle Turniere bleiben abrufbar
@@ -64,7 +64,9 @@ Danach zeigt die App oben rechts „Live auf allen Geräten“ und einen Button 
 ## Am Turniertag
 
 - **Auslosung:** Nach dem Eintragen der Teilnehmer auf *Auslosung starten* tippen – am besten auf dem Fernseher zeigen. Nach jedem Los geht es mit *Nächstes Los ziehen* (oder der Leertaste) weiter; mit *Automatisch* läuft die Auslosung von allein durch. Tempo umschaltbar, *Alles aufdecken* jederzeit möglich. Wer es eilig hat, nimmt *Ohne Animation auslosen*.
-- **Boards:** Die Anzahl der Dartscheiben stellst du beim Anlegen ein; im Turnierplan lässt sie sich jederzeit ändern. Sobald ein Spiel endet, zeigt die App, welches Spiel als Nächstes auf diesem Board dran ist – auch in der TV-Ansicht. Niemand wird gleichzeitig auf zwei Boards aufgerufen. Beim Start eines Spiels kann das Board noch geändert werden.
+- **Boards:** Die Anzahl der Dartscheiben stellst du beim Anlegen ein; im Turnierplan lässt sie sich jederzeit ändern. Sobald ein Spiel endet, zeigt die App, welches Spiel als Nächstes auf diesem Board dran ist – auch in der TV-Ansicht. Boards gehören zu keiner Gruppe: Ein freies Board bekommt das Spiel, bei dem gerade Bedarf ist – zuerst die Spieler, die bisher am wenigsten gespielt haben, dann die Gruppe, die am weitesten zurückliegt, dann wer am längsten Pause hat. In der K.O.-Runde geht es nach dem Turnierbaum. Niemand wird gleichzeitig auf zwei Boards aufgerufen.
+- **Anderes Spiel aufs Board:** Im Turnierplan hat jedes Board, auf dem gerade nichts läuft, die Auswahl *Anderes Spiel auf Board …* – damit holst du ein anderes bereites Spiel auf das Board. Beim Start eines Spiels kann das Board ebenfalls noch geändert werden.
+- **Turnierbaum:** Reiter *Turnierbaum* im Turnier; mit *Vollbild* passt er sich an den Bildschirm an, z. B. für den Fernseher.
 
 - **Eingabegerät** (Laptop oder Tablet am Board): als Veranstalter anmelden, Spiel öffnen, Punkte eingeben. Bei zwei Boards einfach auf zwei Geräten anmelden – Spiele laufen parallel.
 - **Fernseher:** Im Turnierplan *TV-Ansicht öffnen* und im Vollbild (F11) anzeigen.
