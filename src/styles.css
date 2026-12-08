@@ -1348,3 +1348,11 @@ table.dense td {
     animation: none;
   }
 }
+.draw-next {
+  width: 100%;
+  min-height: 64px;
+  font-size: 20px;
+}
+.draw-next:disabled {
+  opacity: 0.55;
+}

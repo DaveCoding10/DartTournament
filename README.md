@@ -63,7 +63,7 @@ Danach zeigt die App oben rechts „Live auf allen Geräten“ und einen Button 
 
 ## Am Turniertag
 
-- **Auslosung:** Nach dem Eintragen der Teilnehmer auf *Auslosung starten* tippen – am besten auf dem Fernseher zeigen. Tempo umschaltbar, *Pause* und *Alles aufdecken* jederzeit möglich. Wer es eilig hat, nimmt *Ohne Animation auslosen*.
+- **Auslosung:** Nach dem Eintragen der Teilnehmer auf *Auslosung starten* tippen – am besten auf dem Fernseher zeigen. Nach jedem Los geht es mit *Nächstes Los ziehen* (oder der Leertaste) weiter; mit *Automatisch* läuft die Auslosung von allein durch. Tempo umschaltbar, *Alles aufdecken* jederzeit möglich. Wer es eilig hat, nimmt *Ohne Animation auslosen*.
 - **Boards:** Die Anzahl der Dartscheiben stellst du beim Anlegen ein; im Turnierplan lässt sie sich jederzeit ändern. Sobald ein Spiel endet, zeigt die App, welches Spiel als Nächstes auf diesem Board dran ist – auch in der TV-Ansicht. Niemand wird gleichzeitig auf zwei Boards aufgerufen. Beim Start eines Spiels kann das Board noch geändert werden.
 
 - **Eingabegerät** (Laptop oder Tablet am Board): als Veranstalter anmelden, Spiel öffnen, Punkte eingeben. Bei zwei Boards einfach auf zwei Geräten anmelden – Spiele laufen parallel.
