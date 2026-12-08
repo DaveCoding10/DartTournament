@@ -13,7 +13,14 @@ import type { FirebaseOptions } from 'firebase/app'
  * Alternativ kann die Konfiguration beim Bauen über die Umgebungsvariable
  * VITE_FIREBASE_CONFIG (als JSON) übergeben werden.
  */
-const config: FirebaseOptions | null = null
+const config: FirebaseOptions | null = {
+  apiKey: 'AIzaSyAXPh6bdVu5WQlepLhnfxBOk0ZNIjKdPIg',
+  authDomain: 'darttournament-d444e.firebaseapp.com',
+  projectId: 'darttournament-d444e',
+  storageBucket: 'darttournament-d444e.firebasestorage.app',
+  messagingSenderId: '842824546051',
+  appId: '1:842824546051:web:6c5c1e543841a790cf5b36',
+}
 
 function fromEnv(): FirebaseOptions | null {
   const raw = import.meta.env.VITE_FIREBASE_CONFIG as string | undefined
