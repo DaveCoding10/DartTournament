@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Regeln für die Dart-App.
+// Jeder mit dem Link darf zuschauen (lesen), schreiben dürfen nur die
+// eingetragenen Veranstalter. Trage unten deine E-Mail-Adresse(n) ein.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOrganizer() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'deine.email@example.com'
+        ];
+    }
+
+    match /tournaments/{tid} {
+      allow read: if true;
+      allow write: if isOrganizer();
+
+      match /matches/{mid} {
+        allow read: if true;
+        allow write: if isOrganizer();
+      }
+    }
+
+    // Für die Allzeit-Statistik werden alle Spiele auf einmal gelesen.
+    match /{path=**}/matches/{mid} {
+      allow read: if true;
+    }
+  }
+}
