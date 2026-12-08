@@ -63,6 +63,13 @@ export function createLocalStore(): Store {
       localStorage.setItem(M_KEY(m.tid), JSON.stringify(all))
       notify()
     },
+    async setMatchBoard(tid, matchId, board) {
+      const all = read<Record<ID, MatchState>>(M_KEY(tid), {})
+      const cur = all[matchId] ?? { id: matchId, tid, startSide: null, visits: [], updatedAt: 0 }
+      all[matchId] = { ...cur, board, updatedAt: Date.now() }
+      localStorage.setItem(M_KEY(tid), JSON.stringify(all))
+      notify()
+    },
     subscribeAuth(cb) {
       cb(null)
       return () => {}

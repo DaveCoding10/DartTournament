@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router-dom'
+import { MAX_BOARDS } from '../../domain/boards'
 import { koRoundName, type TournamentView } from '../../domain/tournament'
-import { useTournamentView } from '../../store/StoreContext'
-import { MatchCard } from '../components'
+import { useAuth, useStore, useTournamentView } from '../../store/StoreContext'
+import { MatchCard, reportSaveError, Stepper } from '../components'
 import { dateDe, fmt2, FORMAT_LABEL, matchSummary } from '../format'
 
 function name(tv: TournamentView, id: string) {
@@ -122,6 +123,65 @@ function Bracket({ tv }: { tv: TournamentView }) {
   )
 }
 
+function BoardsSection({ tv }: { tv: TournamentView }) {
+  const store = useStore()
+  const { canEdit } = useAuth()
+  const { slots, queue, count } = tv.boards
+  const setCount = (n: number) => {
+    const boards = Math.max(1, Math.min(MAX_BOARDS, n))
+    if (boards === count) return
+    store.saveTournament({ ...tv.t, settings: { ...tv.t.settings, boards }, updatedAt: Date.now() }).catch(reportSaveError)
+  }
+  return (
+    <section className="stack" aria-labelledby="boards">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h2 id="boards">{count > 1 ? 'Boards' : 'Jetzt & als Nächstes'}</h2>
+          <span className="muted num" style={{ fontSize: 14 }}>
+            {tv.done} von {tv.total} Spielen gespielt
+          </span>
+        </div>
+        {canEdit && (
+          <Stepper
+            label="Dartscheiben"
+            display={`${count} ${count === 1 ? 'Board' : 'Boards'}`}
+            decLabel="Ein Board weniger"
+            incLabel="Ein Board mehr"
+            onDec={() => setCount(count - 1)}
+            onInc={() => setCount(count + 1)}
+          />
+        )}
+      </div>
+      <div className="boards-grid">
+        {slots.map((slot) => {
+          const m = slot.live ?? slot.next
+          return (
+            <div key={slot.board} className={`board-card ${slot.live ? 'is-live' : ''}`}>
+              <div className="board-title">
+                <strong>Board {slot.board}</strong>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  {slot.live ? 'läuft' : slot.next ? 'als Nächstes' : 'frei'}
+                </span>
+              </div>
+              {m ? <MatchCard tv={tv} m={m} showBoard={false} /> : <div className="free">Gerade kein Spiel bereit – es wird auf andere Ergebnisse gewartet.</div>}
+            </div>
+          )
+        })}
+      </div>
+      {queue.length > 0 && (
+        <div className="stack" style={{ gap: 10 }}>
+          <h3 className="col-title">Danach ({queue.length})</h3>
+          <div className="match-grid">
+            {queue.slice(0, 6).map((m) => (
+              <MatchCard key={m.plan.id} tv={tv} m={m} compact />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function TournamentPage() {
   const { id = '' } = useParams()
   const { tv } = useTournamentView(id)
@@ -134,9 +194,6 @@ export function TournamentPage() {
       </main>
     )
 
-  const live = tv.matches.filter((m) => m.status === 'live')
-  const ready = tv.matches.filter((m) => m.status === 'ready')
-  const upcoming = [...live, ...ready].slice(0, 4)
   const placeLabel = (rank: number) => (rank === 1 ? 'Sieger' : `${rank}. Platz`)
 
   return (
@@ -173,25 +230,7 @@ export function TournamentPage() {
         </section>
       )}
 
-      {!tv.finished && (
-        <section className="stack" aria-labelledby="next">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-            <h2 id="next">{live.length ? 'Jetzt live & als Nächstes' : 'Als Nächstes'}</h2>
-            <span className="muted num">
-              {tv.done} von {tv.total} Spielen gespielt
-            </span>
-          </div>
-          {upcoming.length ? (
-            <div className="match-grid">
-              {upcoming.map((m) => (
-                <MatchCard key={m.plan.id} tv={tv} m={m} />
-              ))}
-            </div>
-          ) : (
-            <p className="muted">Gerade ist kein Spiel bereit – es wird auf andere Ergebnisse gewartet.</p>
-          )}
-        </section>
-      )}
+      {!tv.finished && <BoardsSection tv={tv} />}
 
       {tv.t.groups.length > 0 && <GroupSection tv={tv} />}
       {tv.t.settings.format !== 'league' && <Bracket tv={tv} />}

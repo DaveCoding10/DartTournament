@@ -70,6 +70,10 @@ export function createFirebaseStore(config: FirebaseOptions): Store {
     async saveMatch(m) {
       await setDoc(doc(mCol(m.tid), m.id), m)
     },
+    async setMatchBoard(tid, matchId, board) {
+      // nur dieses Feld schreiben, damit parallel eingetragene Würfe nicht überschrieben werden
+      await setDoc(doc(mCol(tid), matchId), { id: matchId, tid, board, updatedAt: Date.now() }, { merge: true })
+    },
     subscribeAuth: (cb) => onAuthStateChanged(auth, (u) => cb(u ? { email: u.email ?? '' } : null)),
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, email, password)

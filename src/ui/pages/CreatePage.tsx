@@ -11,7 +11,10 @@ import {
 } from '../../domain/tournament'
 import type { Format, InMode, InputMode, OutMode, Player, StartRule, TournamentMode } from '../../domain/types'
 import { useAuth, useStore, useTournaments } from '../../store/StoreContext'
+import { MAX_BOARDS } from '../../domain/boards'
 import { reportSaveError, Segmented, Stepper, Switch } from '../components'
+import { DrawShow } from '../DrawShow'
+import { buildDraw } from '../drawPlan'
 import { FORMAT_LABEL, START_LABEL, todayIso } from '../format'
 
 /** Reproduzierbarer Zufall, damit die Vorschau der Auslosung stabil bleibt. */
@@ -60,8 +63,11 @@ export function CreatePage() {
   const [qualifiers, setQualifiers] = useState(2)
   const [startRule, setStartRule] = useState<StartRule>('bull')
   const [inputMode, setInputMode] = useState<InputMode>('visit')
+  const [boards, setBoards] = useState(1)
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
   const [busy, setBusy] = useState(false)
+  const [showDraw, setShowDraw] = useState(false)
+  const [drawnKey, setDrawnKey] = useState<string | null>(null)
 
   const knownNames = useMemo(() => {
     const names = new Map<string, string>()
@@ -125,6 +131,7 @@ export function CreatePage() {
     qualifiersPerGroup: qualUsed,
     startRule,
     inputMode,
+    boards,
   }
 
   const preview = useMemo(
@@ -141,6 +148,15 @@ export function CreatePage() {
     (duplicate ? `Der Name „${duplicate}“ kommt doppelt vor.` : '') ||
     (n < 2 ? `Mindestens zwei ${mode === 'team' ? 'Teams' : 'Spieler'} eintragen.` : '') ||
     (format === 'groups' && n < 4 ? 'Für Gruppen + K.O. braucht es mindestens 4 Teilnehmer.' : '')
+
+  // Die Auslosung gilt nur, solange Teilnehmer und Turnierform gleich bleiben
+  const drawKey = `${seed}|${participants.map((p) => p.id).join(',')}|${format}|${groupsUsed}|${qualUsed}|${thirdPlace}`
+  const drawn = drawnKey === drawKey
+  const draw = useMemo(
+    () => (preview ? buildDraw(preview, participants, allPlayers, mode === 'team' && !manual) : null),
+    [preview, participants, allPlayers, mode, manual],
+  )
+  const newSeed = () => setSeed(Math.floor(Math.random() * 1e9))
 
   const addPlayer = () => {
     const names = draft
@@ -408,6 +424,14 @@ export function CreatePage() {
               { value: 'darts', label: 'Einzeldarts' },
             ]}
           />
+          <Stepper
+            label="Dartscheiben (Boards)"
+            display={`${boards} ${boards === 1 ? 'Board' : 'Boards'}`}
+            decLabel="Ein Board weniger"
+            incLabel="Ein Board mehr"
+            onDec={() => setBoards((b) => Math.max(1, b - 1))}
+            onInc={() => setBoards((b) => Math.min(MAX_BOARDS, b + 1))}
+          />
           {format !== 'league' && (
             <Switch checked={thirdPlace} onChange={setThirdPlace}>
               Spiel um Platz 3
@@ -421,15 +445,37 @@ export function CreatePage() {
             <h2 id="s3">
               <span style={{ color: 'var(--accent)' }}>3</span> · Auslosung
             </h2>
-            <button type="button" className="btn small" onClick={() => setSeed(Math.floor(Math.random() * 1e9))} disabled={n < 2}>
-              Neu auslosen
-            </button>
+            {drawn && (
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  newSeed()
+                  setShowDraw(true)
+                }}
+              >
+                Neu auslosen
+              </button>
+            )}
           </div>
 
           {n < 2 ? (
             <p className="muted" style={{ margin: 0 }}>
-              Sobald mindestens zwei {mode === 'team' ? 'Teams' : 'Spieler'} eingetragen sind, siehst du hier die Auslosung.
+              Sobald mindestens zwei {mode === 'team' ? 'Teams' : 'Spieler'} eingetragen sind, kann ausgelost werden.
             </p>
+          ) : !drawn ? (
+            <div className="stack" style={{ gap: 14 }}>
+              <p style={{ margin: 0 }}>{draw?.subtitle}</p>
+              <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+                Bei der Auslosung wird ein Los nach dem anderen gezogen – am besten auf dem Fernseher zeigen.
+              </p>
+              <button type="button" className="btn primary big" disabled={!!error} onClick={() => setShowDraw(true)}>
+                Auslosung starten
+              </button>
+              <button type="button" className="link-btn" disabled={!!error} onClick={() => setDrawnKey(drawKey)} style={{ alignSelf: 'flex-start' }}>
+                Ohne Animation auslosen
+              </button>
+            </div>
           ) : (
             <>
               {mode === 'team' && (
@@ -495,11 +541,30 @@ export function CreatePage() {
               {error}
             </p>
           )}
-          <button type="button" className="btn primary big" onClick={start} disabled={!!error || busy}>
-            Turnier starten
-          </button>
+          {drawn && (
+            <button type="button" className="btn primary big" onClick={start} disabled={!!error || busy}>
+              Turnier starten
+            </button>
+          )}
         </section>
       </div>
+
+      {showDraw && draw && (
+        <DrawShow
+          key={seed}
+          title={name.trim() || 'Neues Turnier'}
+          subtitle={draw.subtitle}
+          steps={draw.steps}
+          pot={draw.pot}
+          renderTargets={draw.renderTargets}
+          onClose={(finished) => {
+            setShowDraw(false)
+            if (finished) setDrawnKey(drawKey)
+          }}
+          onRedraw={newSeed}
+          onStart={start}
+        />
+      )}
     </main>
   )
 }

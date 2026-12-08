@@ -129,8 +129,9 @@ export function matchScore(m: ResolvedMatch): [string, string] {
   return [String(s[0]), String(s[1])]
 }
 
-export function MatchCard({ tv, m, compact = false }: { tv: TournamentView; m: ResolvedMatch; compact?: boolean }) {
+export function MatchCard({ tv, m, compact = false, showBoard = true }: { tv: TournamentView; m: ResolvedMatch; compact?: boolean; showBoard?: boolean }) {
   const [sa, sb] = matchScore(m)
+  const board = showBoard && tv.boards.count > 1 && (m.status === 'live' || m.status === 'ready') ? tv.boards.boardOf[m.plan.id] : undefined
   const names = [sideName(tv, m.a, m.plan.a), sideName(tv, m.b, m.plan.b)]
   const cls = (side: 0 | 1) => {
     const id = side === 0 ? m.a : m.b
@@ -142,7 +143,10 @@ export function MatchCard({ tv, m, compact = false }: { tv: TournamentView; m: R
     <>
       <span className="head">
         <span>{compact ? m.plan.label.replace(/^Gruppe \w+ · /, '') : m.plan.label}</span>
-        <StatusPill status={m.status} />
+        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+          {board !== undefined && <span className="board-tag">Board {board}</span>}
+          <StatusPill status={m.status} />
+        </span>
       </span>
       <span className={`line ${cls(0)}`}>
         <span>{names[0]}</span>

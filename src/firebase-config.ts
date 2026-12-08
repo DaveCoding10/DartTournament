@@ -33,4 +33,5 @@ function fromEnv(): FirebaseOptions | null {
   }
 }
 
-export const firebaseConfig: FirebaseOptions | null = config ?? fromEnv()
+// VITE_LOCAL_ONLY=1 erzwingt den lokalen Modus (zum Ausprobieren und für Tests)
+export const firebaseConfig: FirebaseOptions | null = import.meta.env.VITE_LOCAL_ONLY ? null : (config ?? fromEnv())

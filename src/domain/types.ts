@@ -37,6 +37,8 @@ export interface TournamentSettings {
   qualifiersPerGroup: number
   startRule: StartRule
   inputMode: InputMode
+  /** Anzahl Dartscheiben (Boards), auf denen gleichzeitig gespielt wird. Fehlt bei alten Turnieren = 1. */
+  boards?: number
 }
 
 /** Woher ein Platz in einem Spiel kommt. participantId null = Freilos. */
@@ -109,5 +111,7 @@ export interface MatchState {
   /** Wer das erste Leg beginnt; null = noch nicht festgelegt */
   startSide: Side | null
   visits: Visit[]
+  /** Board, auf dem das Spiel läuft bzw. als Nächstes gespielt wird */
+  board?: number | null
   updatedAt: number
 }

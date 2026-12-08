@@ -18,6 +18,8 @@ export interface Store {
   saveTournament(t: Tournament): Promise<void>
   deleteTournament(id: ID): Promise<void>
   saveMatch(m: MatchState): Promise<void>
+  /** Setzt nur das Board eines Spiels (legt das Dokument an, falls es fehlt). */
+  setMatchBoard(tid: ID, matchId: ID, board: number | null): Promise<void>
   subscribeAuth(cb: (user: AuthUser | null) => void): Unsubscribe
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>

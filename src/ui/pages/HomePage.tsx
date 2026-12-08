@@ -5,14 +5,10 @@ import { MatchCard, reportSaveError } from '../components'
 import { dateDe, FORMAT_LABEL, matchSummary } from '../format'
 import { recordTiles } from '../records'
 
-function nextMatch(tv: TournamentView) {
-  return tv.matches.find((m) => m.status === 'live') ?? tv.matches.find((m) => m.status === 'ready')
-}
-
 function CurrentTournament({ tv, canEdit }: { tv: TournamentView; canEdit: boolean }) {
-  const live = tv.matches.filter((m) => m.status === 'live')
-  const ready = tv.matches.filter((m) => m.status === 'ready').slice(0, Math.max(1, 2 - live.length))
-  const next = nextMatch(tv)
+  const onBoards = tv.boards.slots.flatMap((s) => [s.live, s.next]).filter((m) => m !== null)
+  const shown = onBoards.slice(0, 4)
+  const next = tv.boards.slots.find((s) => s.live)?.live ?? onBoards[0]
   const pctDone = tv.total ? Math.round((tv.done / tv.total) * 100) : 0
   return (
     <section className="card grow stack" aria-labelledby="current">
@@ -43,9 +39,9 @@ function CurrentTournament({ tv, canEdit }: { tv: TournamentView; canEdit: boole
           <div style={{ width: `${pctDone}%` }} />
         </div>
       </div>
-      {live.length + ready.length > 0 && (
+      {shown.length > 0 && (
         <div className="match-grid">
-          {[...live, ...ready].map((m) => (
+          {shown.map((m) => (
             <MatchCard key={m.plan.id} tv={tv} m={m} />
           ))}
         </div>

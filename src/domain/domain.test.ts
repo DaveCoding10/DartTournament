@@ -273,3 +273,62 @@ describe('Turnier komplett durchspielen', () => {
     expect(playerStats.reduce((n, l) => n + l.darts, 0)).toBe(teamStats.reduce((n, l) => n + l.darts, 0))
   })
 })
+
+describe('Boards', () => {
+  const live = (tid: string, id: string, board?: number): MatchState => ({ id, tid, startSide: 0, visits: [], board, updatedAt: 1 })
+
+  it('verteilt Gruppenspiele spieltagweise und ohne Doppelbelegung', () => {
+    const ps = players(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    const t = createTournament({ name: 'x', date: '2027-01-02', mode: 'single', players: ps, participants: singles(ps), settings: settings({ format: 'groups', boards: 3 }) }, 't')
+    const tv = deriveTournament(t, {})
+    const ids = tv.boards.slots.map((s) => s.next?.plan.id)
+    // Spieltag 1 aus Gruppe A und B zuerst
+    expect(ids.every((id) => id && /^g\d-0-/.test(id))).toBe(true)
+    const people = tv.boards.slots.flatMap((s) => [s.next!.a, s.next!.b])
+    expect(new Set(people).size).toBe(people.length)
+    expect(tv.boards.unsaved).toHaveLength(3)
+  })
+
+  it('hält gespeicherte Zuordnungen stabil und füllt freie Boards', () => {
+    const ps = players(['A', 'B', 'C', 'D', 'E', 'F'])
+    const t = createTournament({ name: 'x', date: '2027-01-02', mode: 'single', players: ps, participants: singles(ps), settings: settings({ format: 'league', boards: 2 }) }, 't')
+    let tv = deriveTournament(t, {})
+    const [m1, m2] = tv.boards.slots.map((s) => s.next!.plan.id)
+    // Board 2 startet zuerst, Board 1 bleibt reserviert
+    let states: Record<string, MatchState> = { [m1]: { ...live('t', m1, 1), startSide: null }, [m2]: live('t', m2, 2) }
+    tv = deriveTournament(t, states)
+    expect(tv.boards.slots[0].next?.plan.id).toBe(m1)
+    expect(tv.boards.slots[1].live?.plan.id).toBe(m2)
+    expect(tv.boards.unsaved).toHaveLength(0)
+    // Spiel auf Board 2 endet -> nächstes bereites Spiel ohne beschäftigte Spieler kommt auf Board 2
+    states = { ...states, [m2]: { ...playMatch(tv, m2, 0), board: 2 } }
+    tv = deriveTournament(t, states)
+    const next2 = tv.boards.slots[1].next!
+    expect(next2).toBeTruthy()
+    const onBoard1 = [tv.byId[m1].a, tv.byId[m1].b]
+    expect(onBoard1).not.toContain(next2.a)
+    expect(onBoard1).not.toContain(next2.b)
+    expect(tv.boards.unsaved).toEqual([{ matchId: next2.plan.id, board: 2 }])
+  })
+
+  it('ruft Spiel um Platz 3 vor dem Finale auf', () => {
+    const ps = players(['A', 'B', 'C', 'D'])
+    const t = createTournament({ name: 'x', date: '2027-01-02', mode: 'single', players: ps, participants: singles(ps), settings: settings({ boards: 2 }) }, 't')
+    let tv = deriveTournament(t, {})
+    const states: Record<string, MatchState> = {}
+    for (const id of ['ko0-0', 'ko0-1']) {
+      states[id] = playMatch(tv, id, 0)
+      tv = deriveTournament(t, states)
+    }
+    expect(tv.boards.slots.map((s) => s.next?.plan.id)).toEqual(['third', 'ko1-0'])
+  })
+
+  it('alte Turniere ohne Board-Angabe nutzen ein Board', () => {
+    const ps = players(['A', 'B', 'C', 'D'])
+    const t = createTournament({ name: 'x', date: '2027-01-02', mode: 'single', players: ps, participants: singles(ps), settings: settings() }, 't')
+    const tv = deriveTournament(t, { 'ko0-1': live('t', 'ko0-1') })
+    expect(tv.boards.count).toBe(1)
+    expect(tv.boards.slots[0].live?.plan.id).toBe('ko0-1')
+    expect(tv.boards.queue.map((m) => m.plan.id)).toEqual(['ko0-0'])
+  })
+})

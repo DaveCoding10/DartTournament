@@ -70,8 +70,13 @@ export function useAuth(): { user: AuthUser | null; canEdit: boolean; ready: boo
   return { user: user ?? null, canEdit: !store.requiresLogin || !!user, ready: user !== undefined }
 }
 
+// Board-Zuordnungen, die dieses Gerät schon zu speichern versucht hat (verhindert Endlosschleifen bei Fehlern)
+const boardWrites = new Set<string>()
+
 /** Turnier samt abgeleitetem Spielstand aller Spiele. */
 export function useTournamentView(id: ID): { tv: TournamentView | null | undefined; states: Record<ID, MatchState> } {
+  const store = useStore()
+  const { canEdit } = useAuth()
   const t = useTournament(id)
   const states = useMatches(id)
   const tv = useMemo(() => {
@@ -79,6 +84,22 @@ export function useTournamentView(id: ID): { tv: TournamentView | null | undefin
     if (t === null) return null
     return deriveTournament(t, states)
   }, [t, states])
+
+  // Sobald ein Spiel einem Board zugeteilt wird, die Zuteilung speichern –
+  // so bleibt „als Nächstes auf Board 2“ stabil und alle Geräte sehen dasselbe.
+  useEffect(() => {
+    if (!tv || !canEdit) return
+    for (const { matchId, board } of tv.boards.unsaved) {
+      const key = `${tv.t.id}/${matchId}/${board}`
+      if (boardWrites.has(key)) continue
+      boardWrites.add(key)
+      store
+        .setMatchBoard(tv.t.id, matchId, board)
+        .then(() => boardWrites.delete(key))
+        .catch((e) => console.error('Board speichern:', e))
+    }
+  }, [tv, canEdit, store])
+
   return { tv, states: states ?? {} }
 }
 

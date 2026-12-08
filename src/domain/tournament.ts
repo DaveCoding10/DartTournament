@@ -1,3 +1,4 @@
+import { planBoards, type BoardPlan } from './boards'
 import { replay, type MatchView } from './match'
 import { addMatch, emptyLine, mergeLines, type StatLine } from './stats'
 import type {
@@ -224,6 +225,8 @@ export interface TournamentView {
   placements: { rank: number; participantId: ID }[]
   done: number
   total: number
+  /** Verteilung der Spiele auf die Dartscheiben */
+  boards: BoardPlan
 }
 
 export function participantMap(t: Tournament): Record<ID, Participant> {
@@ -296,7 +299,9 @@ export function deriveTournament(t: Tournament, states: Record<ID, MatchState>):
     const plan = t.plan.find((p) => p.id === id)!
     const a = sourceValue(plan.a)
     const b = sourceValue(plan.b)
-    const state = states[id]
+    const raw = states[id]
+    // Dokumente können unvollständig sein (z. B. nur eine Board-Zuordnung)
+    const state: MatchState | undefined = raw && { ...raw, id, tid: t.id, startSide: raw.startSide ?? null, visits: raw.visits ?? [] }
     const rm: ResolvedMatch = { plan, a, b, state, view: null, status: 'waiting', winner: undefined, loser: undefined }
     if (a === null || b === null) {
       if (a === undefined || b === undefined) rm.status = 'waiting'
@@ -367,6 +372,7 @@ export function deriveTournament(t: Tournament, states: Record<ID, MatchState>):
     placements,
     done: playable.filter((m) => m.status === 'done').length,
     total: playable.length,
+    boards: planBoards(t, matches),
   }
 }
 

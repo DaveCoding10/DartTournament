@@ -1047,3 +1047,304 @@ table.dense td {
   padding-left: 10px;
   padding-right: 10px;
 }
+
+/* ---------- Boards ---------- */
+
+.board-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--accent);
+  color: var(--on-accent);
+  white-space: nowrap;
+}
+.boards-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.board-card.is-live {
+  border-color: var(--accent);
+}
+.board-card .board-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.board-card .board-title strong {
+  font-family: var(--display);
+  font-size: 20px;
+}
+.board-card .free {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 18px 4px;
+}
+.next-call {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--active);
+  border: 1px solid var(--accent);
+}
+.next-call .who {
+  font-size: 20px;
+  font-weight: 700;
+}
+.tv-calls {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+}
+.tv-call {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 26px;
+  border-radius: 20px;
+  background: var(--active);
+  border: 2px solid var(--accent);
+  animation: call-in 600ms ease-out;
+}
+.tv-board-no {
+  font-size: clamp(22px, 2.4vw, 32px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-family: var(--display);
+}
+.tv-call-who {
+  font-family: var(--display);
+  font-size: clamp(26px, 3vw, 40px);
+  font-weight: 700;
+}
+@keyframes call-in {
+  from {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 rgba(77, 184, 255, 0.6);
+  }
+  to {
+    transform: scale(1);
+    box-shadow: 0 0 0 18px rgba(77, 184, 255, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-call {
+    animation: none;
+  }
+}
+
+/* ---------- Auslosung ---------- */
+
+.draw-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: auto;
+  background: var(--bg);
+  padding: 28px clamp(16px, 4vw, 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  outline: none;
+}
+.draw-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.draw-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr);
+  gap: 28px;
+  align-items: start;
+}
+.draw-left {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  position: sticky;
+  top: 0;
+}
+.draw-drum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 28px 20px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  text-align: center;
+  transition: border-color 200ms;
+}
+.draw-drum.final,
+.draw-drum.done {
+  border-color: var(--accent);
+  background: var(--active);
+}
+.draw-drum-name {
+  font-family: var(--display);
+  font-size: clamp(34px, 5vw, 64px);
+  font-weight: 700;
+  line-height: 1.1;
+  word-break: break-word;
+}
+.draw-drum.final .draw-drum-name {
+  color: var(--accent);
+  animation: draw-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.draw-drum-target {
+  font-size: 18px;
+  color: var(--text2);
+  min-height: 24px;
+}
+.draw-pot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.draw-ball {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  transition: opacity 300ms, background 120ms, transform 120ms;
+}
+.draw-ball.hot {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+.draw-ball.gone {
+  opacity: 0.28;
+  text-decoration: line-through;
+}
+.draw-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.draw-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.draw-group h3 {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0 0 2px;
+}
+.draw-groups {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.draw-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.draw-slot {
+  display: block;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong);
+  color: var(--input-off);
+  font-weight: 600;
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-slot.filled {
+  border-style: solid;
+  border-color: var(--border);
+  background: var(--surface2);
+  color: var(--text);
+}
+.draw-slot.landed {
+  border-color: var(--accent);
+  background: var(--active);
+  animation: draw-land 650ms ease-out;
+}
+.draw-slot.bye {
+  border-style: solid;
+  color: var(--muted);
+  font-style: italic;
+}
+.draw-foot {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+@keyframes draw-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes draw-land {
+  0% {
+    transform: scale(0.85);
+    box-shadow: 0 0 0 0 rgba(77, 184, 255, 0.7);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 14px rgba(77, 184, 255, 0);
+  }
+}
+@media (max-width: 860px) {
+  .draw-body {
+    grid-template-columns: 1fr;
+  }
+  .draw-left {
+    position: static;
+  }
+  .draw-drum {
+    min-height: 150px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-drum.final .draw-drum-name,
+  .draw-slot.landed {
+    animation: none;
+  }
+}

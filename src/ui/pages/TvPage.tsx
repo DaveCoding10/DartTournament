@@ -19,7 +19,7 @@ function Clock() {
   return <span className="num">{now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
 }
 
-function Board({ tv, m }: { tv: TournamentView; m: ResolvedMatch }) {
+function Board({ tv, m, board }: { tv: TournamentView; m: ResolvedMatch; board?: number }) {
   const v = m.view!
   const out = tv.t.settings.match.outMode
   const won = v.withSets ? v.setsWon : v.legsWonTotal
@@ -56,8 +56,15 @@ function Board({ tv, m }: { tv: TournamentView; m: ResolvedMatch }) {
   const legInfo = v.current ? (v.withSets ? `Satz ${v.current.set + 1} · Leg ${v.current.legInSet + 1}` : `Leg ${v.current.index + 1}`) : ''
   return (
     <section aria-label={m.plan.label} className="stack" style={{ gap: 10 }}>
-      <div className="muted" style={{ fontSize: 20, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <span>{m.plan.label}</span>
+      <div className="muted" style={{ fontSize: 20, display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+        <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
+          {board !== undefined && (
+            <span className="board-tag" style={{ fontSize: 20, padding: '4px 12px' }}>
+              Board {board}
+            </span>
+          )}
+          {m.plan.label}
+        </span>
         <span>{legInfo}</span>
       </div>
       <div className="tv-board">
@@ -118,8 +125,13 @@ export function TvPage() {
       </main>
     )
 
-  const live = tv.matches.filter((m) => m.status === 'live' && m.view)
-  const ready = tv.matches.filter((m) => m.status === 'ready').slice(0, 4)
+  const { slots, queue, count } = tv.boards
+  const multi = count > 1
+  const onBoards = new Set(slots.map((x) => x.live?.plan.id))
+  const extraLive = tv.matches.filter((m) => m.status === 'live' && m.view && !onBoards.has(m.plan.id))
+  const liveSlots = slots.filter((x) => x.live?.view)
+  const calls = slots.filter((x) => !x.live && x.next)
+  const idle = slots.filter((x) => !x.live && !x.next)
   const ko = tv.matches.filter((m) => m.plan.stage === 'ko' || m.plan.stage === 'third')
   const koRound = ko.find((m) => m.status !== 'done' && m.status !== 'bye')?.plan.round
   const koShown = koRound === undefined ? [] : ko.filter((m) => m.plan.round === koRound || (m.plan.stage === 'third' && m.status !== 'done'))
@@ -157,21 +169,55 @@ export function TvPage() {
         </section>
       )}
 
-      {live.length > 0 && live.map((m) => <Board key={m.plan.id} tv={tv} m={m} />)}
+      {calls.length > 0 && (
+        <section className="stack" aria-labelledby="tv-calls">
+          <h2 id="tv-calls" style={{ fontSize: 26 }}>
+            {multi ? 'Aufruf' : 'Als Nächstes'}
+          </h2>
+          <div className="tv-calls">
+            {calls.map((x) => (
+              <div key={x.board} className="tv-call">
+                {multi && <span className="board-tag tv-board-no">Board {x.board}</span>}
+                <div style={{ minWidth: 0 }}>
+                  <div className="muted" style={{ fontSize: 18 }}>
+                    {x.next!.plan.label}
+                  </div>
+                  <div className="tv-call-who">
+                    {pname(tv, x.next!.a)} <span className="muted">gegen</span> {pname(tv, x.next!.b)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-      {!tv.finished && live.length === 0 && (
+      {liveSlots.map((x) => (
+        <Board key={x.live!.plan.id} tv={tv} m={x.live!} board={multi ? x.board : undefined} />
+      ))}
+      {extraLive.map((m) => (
+        <Board key={m.plan.id} tv={tv} m={m} />
+      ))}
+
+      {!tv.finished && liveSlots.length + extraLive.length === 0 && calls.length === 0 && (
         <p className="banner" style={{ fontSize: 24 }}>
-          Gerade läuft kein Spiel.
+          Gerade läuft kein Spiel – es wird auf Ergebnisse gewartet.
         </p>
       )}
 
-      {ready.length > 0 && (
+      {!tv.finished && multi && idle.length > 0 && (
+        <p className="muted" style={{ fontSize: 20, margin: 0 }}>
+          {idle.map((x) => `Board ${x.board}`).join(', ')}: frei
+        </p>
+      )}
+
+      {queue.length > 0 && (
         <section className="stack" aria-labelledby="tv-next">
           <h2 id="tv-next" style={{ fontSize: 26 }}>
-            Als Nächstes
+            Danach
           </h2>
           <div className="match-grid">
-            {ready.map((m) => (
+            {queue.slice(0, 4).map((m) => (
               <div key={m.plan.id} className="card" style={{ padding: 20, fontSize: 22 }}>
                 <div className="muted" style={{ fontSize: 16 }}>
                   {m.plan.label}

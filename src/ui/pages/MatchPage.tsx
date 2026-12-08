@@ -6,7 +6,7 @@ import { addMatch, average, doubleRate, emptyLine, firstNine } from '../../domai
 import { canReopen, type ResolvedMatch, type TournamentView } from '../../domain/tournament'
 import type { ID, InputMode, MatchState, Participant, Side, Visit } from '../../domain/types'
 import { useAuth, useStore, useTournamentView } from '../../store/StoreContext'
-import { reportSaveError, StatusPill } from '../components'
+import { reportSaveError, Segmented, StatusPill } from '../components'
 import { fmt2, IN_LABEL, OUT_LABEL, pct } from '../format'
 
 const QUICK = [26, 41, 45, 60, 81, 85, 100, 140, 180]
@@ -451,22 +451,56 @@ function InputPanel({
   )
 }
 
-function StartPanel({ parts, rule, onStart, canEdit }: { parts: Participant[]; rule: string; onStart: (s: Side) => void; canEdit: boolean }) {
-  if (!canEdit) return <p className="banner">Das Spiel hat noch nicht begonnen.</p>
+function StartPanel({
+  tv,
+  mid,
+  parts,
+  onStart,
+  canEdit,
+}: {
+  tv: TournamentView
+  mid: string
+  parts: Participant[]
+  onStart: (s: Side, board: number) => void
+  canEdit: boolean
+}) {
+  const { count, slots, boardOf } = tv.boards
+  const planned = boardOf[mid]
+  const [board, setBoard] = useState<number>(planned ?? slots.find((x) => !x.live)?.board ?? 1)
+  const rule = tv.t.settings.startRule
+  if (!canEdit)
+    return (
+      <p className="banner">
+        Das Spiel hat noch nicht begonnen.{count > 1 && planned ? ` Es wird auf Board ${planned} gespielt.` : ''}
+      </p>
+    )
+  const go = (side: Side) => onStart(side, board)
   return (
     <section className="card stack" style={{ maxWidth: 640 }}>
+      {count > 1 && (
+        <Segmented
+          label="Auf welchem Board wird gespielt?"
+          value={board}
+          onChange={setBoard}
+          options={slots.map((x) => ({
+            value: x.board,
+            label: `Board ${x.board}`,
+            disabled: !!x.live && x.live.plan.id !== mid,
+          }))}
+        />
+      )}
       <h2>Wer beginnt?</h2>
       {rule === 'random' ? (
         <>
           <p className="muted" style={{ margin: 0 }}>
             Der Anwurf wird ausgelost.
           </p>
-          <button type="button" className="btn primary big" onClick={() => onStart(Math.random() < 0.5 ? 0 : 1)}>
+          <button type="button" className="btn primary big" onClick={() => go(Math.random() < 0.5 ? 0 : 1)}>
             Auslosen und starten
           </button>
         </>
       ) : rule === 'first' ? (
-        <button type="button" className="btn primary big" onClick={() => onStart(0)}>
+        <button type="button" className="btn primary big" onClick={() => go(0)}>
           Spiel starten – {parts[0].name} beginnt
         </button>
       ) : (
@@ -476,7 +510,7 @@ function StartPanel({ parts, rule, onStart, canEdit }: { parts: Participant[]; r
           </p>
           <div className="key-row">
             {parts.map((p, i) => (
-              <button key={p.id} type="button" className="btn primary big" onClick={() => onStart(i as Side)}>
+              <button key={p.id} type="button" className="btn primary big" onClick={() => go(i as Side)}>
                 {p.name}
               </button>
             ))}
@@ -484,6 +518,49 @@ function StartPanel({ parts, rule, onStart, canEdit }: { parts: Participant[]; r
         </>
       )}
     </section>
+  )
+}
+
+function NextOnBoard({ tv, board, canEdit }: { tv: TournamentView; board: number; canEdit: boolean }) {
+  const navigate = useNavigate()
+  if (tv.finished) {
+    const champ = tv.t.participants.find((p) => p.id === tv.champion)
+    return (
+      <div className="next-call">
+        <span className="muted">Turnier beendet</span>
+        <span className="who">{champ ? `Sieger: ${champ.name}` : 'Alle Spiele sind gespielt.'}</span>
+      </div>
+    )
+  }
+  const slot = tv.boards.slots[board - 1]
+  const next = slot?.next ?? null
+  const multi = tv.boards.count > 1
+  const name = (id: string | null | undefined) => tv.t.participants.find((p) => p.id === id)?.name ?? '?'
+  if (!next)
+    return (
+      <div className="next-call" style={{ borderColor: 'var(--border)', background: 'transparent' }}>
+        <span className="muted">{multi ? `Board ${board}` : 'Als Nächstes'}</span>
+        <span>Gerade ist kein Spiel bereit – es wird auf andere Ergebnisse gewartet.</span>
+      </div>
+    )
+  return (
+    <div className="next-call" role="status">
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span className="muted">Als Nächstes</span>
+        {multi && <span className="board-tag">auf Board {board}</span>}
+      </span>
+      <span className="who">
+        {name(next.a)} <span className="muted" style={{ fontWeight: 500 }}>gegen</span> {name(next.b)}
+      </span>
+      <span className="muted" style={{ fontSize: 13 }}>
+        {next.plan.label}
+      </span>
+      {canEdit && (
+        <button type="button" className="btn primary" onClick={() => navigate(`/t/${tv.t.id}/spiel/${next.plan.id}`)}>
+          Zum nächsten Spiel
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -497,7 +574,6 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
   const { tv } = useTournamentView(id)
   const store = useStore()
   const { canEdit } = useAuth()
-  const navigate = useNavigate()
   const [pending, setPending] = useState<Dart[]>([])
   const m = tv?.byId[mid]
 
@@ -535,10 +611,20 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
   const save = (visits: Visit[]) => {
     store.saveMatch({ ...state, visits, updatedAt: Date.now() }).catch(reportSaveError)
   }
-  const start = (side: Side) => {
-    store.saveMatch({ ...state, startSide: side, updatedAt: Date.now() }).catch(reportSaveError)
+  const planned = tv.boards.boardOf[mid]
+  const start = (side: Side, board: number) => {
+    store.saveMatch({ ...state, startSide: side, board, updatedAt: Date.now() }).catch(reportSaveError)
+    // anderes Board gewählt: das dort eingeplante Spiel tauscht den Platz
+    const other = tv.boards.slots[board - 1]?.next
+    if (board !== planned && other && other.plan.id !== mid) store.setMatchBoard(tv.t.id, other.plan.id, planned ?? null).catch(reportSaveError)
   }
-  const nextMatch = tv.matches.find((x) => x.plan.id !== mid && (x.status === 'live' || x.status === 'ready'))
+  const myBoard = state.board && state.board <= tv.boards.count ? state.board : (planned ?? 1)
+  const reopen = () => {
+    save(state.visits.slice(0, -1))
+    // das für dieses Board schon aufgerufene Spiel wieder freigeben
+    const following = tv.boards.slots[myBoard - 1]?.next
+    if (following && !following.view?.started) store.setMatchBoard(tv.t.id, following.plan.id, null).catch(reportSaveError)
+  }
   const reopenable = view.finished && canReopen(tv, mid)
   const legNo = view.current ? (view.withSets ? `Satz ${view.current.set + 1} · Leg ${view.current.legInSet + 1}` : `Leg ${view.current.index + 1}`) : 'Beendet'
   const s = tv.t.settings.match
@@ -553,14 +639,19 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
             {OUT_LABEL[s.outMode]}
           </span>
           <span className="chip">{s.bestOfSets > 1 ? `Best of ${s.bestOfSets} Sätze` : `Best of ${s.bestOfLegs} Legs`}</span>
-          <span className="chip">{legNo}</span>
+          {!view.finished && <span className="chip">{legNo}</span>}
+          {tv.boards.count > 1 && planned && !view.finished && (
+            <span className="board-tag" style={{ fontSize: 14, padding: '5px 10px' }}>
+              Board {planned}
+            </span>
+          )}
           <StatusPill status={m.status} />
         </div>
         {back}
       </div>
 
       {!view.started ? (
-        <StartPanel parts={parts} rule={tv.t.settings.startRule} onStart={start} canEdit={canEdit} />
+        <StartPanel tv={tv} mid={mid} parts={parts} onStart={start} canEdit={canEdit} />
       ) : (
         <div className="score-layout">
           <div className="players">
@@ -579,21 +670,17 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
               <p className="muted" style={{ margin: 0 }}>
                 {view.withSets ? 'Sätze' : 'Legs'}
               </p>
-              <Link className="btn primary big" to={`/t/${tv.t.id}`}>
+              <NextOnBoard tv={tv} board={myBoard} canEdit={canEdit} />
+              <Link className="btn big" to={`/t/${tv.t.id}`}>
                 Zum Turnierplan
               </Link>
-              {canEdit && nextMatch && (
-                <button type="button" className="btn big" onClick={() => navigate(`/t/${tv.t.id}/spiel/${nextMatch.plan.id}`)}>
-                  Nächstes Spiel: {nextMatch.plan.label}
-                </button>
-              )}
               {canEdit && (
                 <button
                   type="button"
                   className="btn ghost"
                   disabled={!reopenable}
                   title={reopenable ? undefined : 'Das Folgespiel hat schon begonnen'}
-                  onClick={() => save(state.visits.slice(0, -1))}
+                  onClick={reopen}
                 >
                   Letzte Aufnahme korrigieren
                 </button>

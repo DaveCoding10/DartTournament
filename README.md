@@ -3,6 +3,8 @@
 Web-App für Dart-Turniere unter Freunden – läuft im Browser auf Laptop, Tablet, Handy und Fernseher.
 
 - Turniere im **Einzel** oder mit **Zweier-Teams** (ausgelost oder selbst zusammengestellt)
+- **Animierte Auslosung**: ein Los nach dem anderen wird aus dem Lostopf gezogen und landet in Gruppe, Paarung oder Team
+- Spielen auf **mehreren Dartscheiben (Boards)**: freie Boards bekommen automatisch das nächste Spiel („Als Nächstes auf Board 2: Anna gegen Ben“)
 - Formate: **K.O.-System** (mit Freilosen und Spiel um Platz 3), **Gruppen + K.O.**, **Jeder gegen jeden**
 - Spielformat: 301 / 501 / 701, Straight/Double In, Double/Master/Straight Out, Best of Legs, Sätze
 - Punkte-Eingabe **pro Aufnahme** (Schnelltasten, Ziffernblock, Tastatur) oder **pro Dart**, im Spiel umschaltbar
@@ -61,6 +63,9 @@ Danach zeigt die App oben rechts „Live auf allen Geräten“ und einen Button 
 
 ## Am Turniertag
 
+- **Auslosung:** Nach dem Eintragen der Teilnehmer auf *Auslosung starten* tippen – am besten auf dem Fernseher zeigen. Tempo umschaltbar, *Pause* und *Alles aufdecken* jederzeit möglich. Wer es eilig hat, nimmt *Ohne Animation auslosen*.
+- **Boards:** Die Anzahl der Dartscheiben stellst du beim Anlegen ein; im Turnierplan lässt sie sich jederzeit ändern. Sobald ein Spiel endet, zeigt die App, welches Spiel als Nächstes auf diesem Board dran ist – auch in der TV-Ansicht. Niemand wird gleichzeitig auf zwei Boards aufgerufen. Beim Start eines Spiels kann das Board noch geändert werden.
+
 - **Eingabegerät** (Laptop oder Tablet am Board): als Veranstalter anmelden, Spiel öffnen, Punkte eingeben. Bei zwei Boards einfach auf zwei Geräten anmelden – Spiele laufen parallel.
 - **Fernseher:** Im Turnierplan *TV-Ansicht öffnen* und im Vollbild (F11) anzeigen.
 - **Zuschauer:** Den Link aufs Handy schicken – Spielstände, Tabellen und Statistiken aktualisieren sich live.
@@ -81,6 +86,7 @@ Benötigt Node.js 22.
 ```bash
 npm install
 npm run dev      # Entwicklungsserver
+VITE_LOCAL_ONLY=1 npm run dev   # ohne Firebase, alles nur im Browser
 npm test         # Tests der Spiel- und Turnierlogik
 npm run build    # Produktionsversion nach dist/
 ```
