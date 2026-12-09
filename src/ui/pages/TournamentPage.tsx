@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { alternativesFor, MAX_BOARDS } from '../../domain/boards'
+import { alternativesFor, MAX_BOARDS, type BoardSlot } from '../../domain/boards'
 import { koRoundName, type TournamentView } from '../../domain/tournament'
 import { useAuth, useStore, useTournamentView } from '../../store/StoreContext'
 import type { BoardChange } from '../../store/types'
@@ -114,7 +114,7 @@ function KoSection({ tv }: { tv: TournamentView }) {
         ? `Beginnt nach der Gruppenphase (${koRoundName(firstCount)})`
         : `${doneCount} von ${playable} Spielen gespielt`
   return (
-    <section className="card stack" aria-labelledby="ko">
+    <section className="card" aria-labelledby="ko">
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <div>
           <h2 id="ko">{groups ? 'K.O.-Runde' : 'Turnierbaum'}</h2>
@@ -126,13 +126,6 @@ function KoSection({ tv }: { tv: TournamentView }) {
           Turnierbaum öffnen
         </Link>
       </div>
-      {current.length > 0 && (
-        <div className="match-grid">
-          {current.map((m) => (
-            <MatchCard key={m.plan.id} tv={tv} m={m} />
-          ))}
-        </div>
-      )}
     </section>
   )
 }
@@ -152,7 +145,7 @@ function SwapMatch({ tv, board }: { tv: TournamentView; board: number }) {
   const who = (m: (typeof options)[number]) => `${sideName(tv, m.a, m.plan.a)} – ${sideName(tv, m.b, m.plan.b)}`
   return (
     <label className="board-swap">
-      <span className="muted">Anderes Spiel auf Board {board}:</span>
+      <span className="muted">{tv.boards.count > 1 ? `Anderes Spiel auf Board ${board}:` : 'Anderes Spiel vorziehen:'}</span>
       <select className="input" value="" onChange={(e) => choose(e.target.value)}>
         <option value="">{planned ? 'Spiel tauschen …' : 'Spiel wählen …'}</option>
         {options.map((m) => (
@@ -162,6 +155,61 @@ function SwapMatch({ tv, board }: { tv: TournamentView; board: number }) {
         ))}
       </select>
     </label>
+  )
+}
+
+/** Große Karte für ein Board: wer spielt (bzw. als Nächstes), Spielstand, Knopf zum Spiel */
+function BoardCard({ tv, slot, canEdit, single }: { tv: TournamentView; slot: BoardSlot; canEdit: boolean; single: boolean }) {
+  const m = slot.live ?? slot.next
+  const v = m?.view
+  const live = !!slot.live && !!v?.started
+  const won = v ? (v.withSets ? v.setsWon : v.legsWonTotal) : [0, 0]
+  return (
+    <article className={`board-card big ${slot.live ? 'is-live' : slot.next ? 'is-next' : 'is-free'}`} aria-label={`Board ${slot.board}`}>
+      <header className="board-head">
+        <span className="board-no">{single ? (slot.live ? 'Läuft gerade' : slot.next ? 'Als Nächstes' : 'Gerade frei') : `Board ${slot.board}`}</span>
+        {single ? null : slot.live ? (
+          <span className="pill live">
+            <span className="dot" />
+            Läuft
+          </span>
+        ) : slot.next ? (
+          <span className="pill next">Als Nächstes</span>
+        ) : (
+          <span className="pill">Frei</span>
+        )}
+      </header>
+      {m ? (
+        <>
+          <span className="bm-label">{m.plan.label}</span>
+          <div className={`bm ${live ? 'is-live' : ''}`}>
+            {live && (
+              <div className="bm-cols" aria-hidden="true">
+                <span />
+                <span>{v!.withSets ? 'Sätze' : 'Legs'}</span>
+                <span>Rest</span>
+              </div>
+            )}
+            {([0, 1] as const).map((side) => (
+              <div key={side} className="bm-side">
+                {side === 1 && !live && <span className="bm-vs">gegen</span>}
+                <div className={`bm-row ${live && v!.turn === side ? 'turn' : ''}`}>
+                  <span className="bm-name">{sideName(tv, side === 0 ? m.a : m.b, side === 0 ? m.plan.a : m.plan.b)}</span>
+                  {live && <span className="bm-legs num">{won[side]}</span>}
+                  {live && <span className="bm-rest num">{v!.remaining[side]}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <Link className={`btn big ${slot.live ? '' : 'primary'} bm-go`} to={`/t/${tv.t.id}/spiel/${m.plan.id}`}>
+            {slot.live ? (canEdit ? 'Zum Spiel' : 'Live ansehen') : canEdit ? 'Spiel starten' : 'Zum Spiel'}
+          </Link>
+        </>
+      ) : (
+        <p className="free">Gerade kein Spiel bereit – es wird auf andere Ergebnisse gewartet.</p>
+      )}
+      {canEdit && !slot.live && <SwapMatch tv={tv} board={slot.board} />}
+    </article>
   )
 }
 
@@ -195,21 +243,9 @@ function BoardsSection({ tv }: { tv: TournamentView }) {
         )}
       </div>
       <div className="boards-grid">
-        {slots.map((slot) => {
-          const m = slot.live ?? slot.next
-          return (
-            <div key={slot.board} className={`board-card ${slot.live ? 'is-live' : ''}`}>
-              <div className="board-title">
-                <strong>Board {slot.board}</strong>
-                <span className="muted" style={{ fontSize: 13 }}>
-                  {slot.live ? 'läuft' : slot.next ? 'als Nächstes' : 'frei'}
-                </span>
-              </div>
-              {m ? <MatchCard tv={tv} m={m} showBoard={false} /> : <div className="free">Gerade kein Spiel bereit – es wird auf andere Ergebnisse gewartet.</div>}
-              {canEdit && !slot.live && <SwapMatch tv={tv} board={slot.board} />}
-            </div>
-          )
-        })}
+        {slots.map((slot) => (
+          <BoardCard key={slot.board} tv={tv} slot={slot} canEdit={canEdit} single={count === 1} />
+        ))}
       </div>
       {queue.length > 0 && (
         <div className="stack" style={{ gap: 10 }}>

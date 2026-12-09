@@ -1186,8 +1186,8 @@ table.dense td {
 }
 .boards-grid {
   display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
 }
 .board-card {
   display: flex;
@@ -1213,8 +1213,121 @@ table.dense td {
 }
 .board-card .free {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   padding: 18px 4px;
+  margin: 0;
+}
+
+/* große Board-Karten in der Übersicht */
+.board-card.big {
+  gap: 14px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  border-width: 2px;
+}
+.board-card.big.is-live {
+  background: var(--active);
+}
+.board-card.big.is-free {
+  border-style: dashed;
+  background: transparent;
+}
+.board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.board-no {
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.board-card.is-live .board-no {
+  color: var(--hl);
+}
+.bm-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.bm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bm-cols,
+.bm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 84px;
+  align-items: baseline;
+  gap: 10px;
+}
+.bm:not(.is-live) .bm-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bm-cols {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.bm-cols span,
+.bm-legs,
+.bm-rest {
+  text-align: right;
+}
+.bm-name {
+  font-family: var(--display);
+  font-size: clamp(26px, 2.6vw, 36px);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  position: relative;
+}
+.bm-row.turn .bm-name {
+  padding-left: 22px;
+}
+.bm-row.turn .bm-name::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.bm-legs {
+  font-family: var(--display);
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 700;
+  color: var(--accent);
+}
+.bm-rest {
+  font-family: var(--display);
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 600;
+  color: var(--text2);
+}
+.bm-vs {
+  display: block;
+  margin: 2px 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.bm-go {
+  margin-top: 4px;
+  justify-content: center;
 }
 .next-call {
   display: flex;
