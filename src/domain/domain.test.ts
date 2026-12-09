@@ -360,3 +360,32 @@ describe('Boards nach Bedarf', () => {
     expect(justPlayed).not.toContain(next.b)
   })
 })
+
+describe('Unmögliche Aufnahmen', () => {
+  const sides: [string[], string[]] = [['m'], ['d']]
+  const v = (s: Side, pts: number, extra: Partial<Visit> = {}): Visit => ({ s, p: s ? 'd' : 'm', pts, th: pts, d: 3, dd: 0, ...extra })
+
+  it('zählt eine Aufnahme, die den Rest unter 0 bringt, als überworfen', () => {
+    // Daniel steht auf 24 und bekommt 30 gutgeschrieben (alter Fehler) – das ist ein Bust
+    const visits = [v(0, 140), v(1, 180), v(0, 140), v(1, 180), v(0, 100), v(1, 117), v(0, 0), v(1, 30, { dd: 3 })]
+    const view = replay(M501, 0, visits, sides)
+    expect(view.remaining[1]).toBe(24)
+    const last = view.current!.visits.at(-1)!
+    expect(last.pts).toBe(0)
+    expect(last.b).toBe(true)
+  })
+
+  it('lässt bei Double Out keinen Rest von 1 und keine 0 ohne Checkout zu', () => {
+    const one = replay(M501, 0, [v(0, 180), v(1, 0), v(0, 180), v(1, 0), v(0, 140)], sides)
+    expect(one.remaining[0]).toBe(141)
+    const zero = replay(M501, 0, [v(0, 180), v(1, 0), v(0, 180), v(1, 0), v(0, 141)], sides)
+    expect(zero.remaining[0]).toBe(141)
+    expect(zero.legsWonTotal).toEqual([0, 0])
+  })
+
+  it('beginnt jedes Leg wieder bei der Startpunktzahl', () => {
+    const leg1 = [v(0, 180), v(1, 0), v(0, 180), v(1, 0), v(0, 141, { c: true })]
+    const view = replay(M501, 0, [...leg1, v(1, 180), v(0, 180)], sides)
+    expect(view.remaining).toEqual([321, 321])
+  })
+})

@@ -11,9 +11,10 @@ import { fmt2, IN_LABEL, OUT_LABEL, pct } from '../format'
 
 const QUICK = [26, 41, 45, 60, 81, 85, 100, 140, 180]
 
+/** Rückfrage zur gerade eingegebenen Aufnahme; `at` = Anzahl Aufnahmen beim Eingeben */
 type Prompt =
-  | { kind: 'checkout'; thrown: number; minDarts: number; darts: number | null }
-  | { kind: 'double'; thrown: number; bust: boolean }
+  | { kind: 'checkout'; at: number; thrown: number; minDarts: number; darts: number | null }
+  | { kind: 'double'; at: number; thrown: number; bust: boolean }
 
 function playerName(tv: TournamentView, id: ID | null) {
   return tv.t.players.find((p) => p.id === id)?.name ?? ''
@@ -184,7 +185,11 @@ function InputPanel({
   const [mode, setMode] = useState<InputMode>(tv.t.settings.inputMode)
   const [input, setInput] = useState('')
   const [msg, setMsg] = useState('')
-  const [prompt, setPrompt] = useState<Prompt | null>(null)
+  const [openPrompt, setPrompt] = useState<Prompt | null>(null)
+  // Eine Rückfrage gilt nur für den Spielstand, bei dem sie gestellt wurde –
+  // hat sich inzwischen etwas geändert, verfällt sie (nie beim falschen Spieler zählen)
+  const at = state.visits.length
+  const prompt = openPrompt && openPrompt.at === at ? openPrompt : null
   const [mult, setMult] = useState<'S' | 'D' | 'T'>('S')
   const turn = view.turn as Side
   const rem = view.remaining[turn]
@@ -192,6 +197,9 @@ function InputPanel({
   const thrower = parts[turn].playerIds.length > 1 ? playerName(tv, view.currentPlayer) : parts[turn].name
 
   const commit = (v: Omit<Visit, 's' | 'p'>) => {
+    // Sicherheitsnetz: was den Rest unter 0 (bzw. auf 1/0 ohne Checkout) bringt, ist überworfen
+    const left = rem - v.pts
+    if (!v.c && v.pts > 0 && (left <= 0 || (left === 1 && s.outMode !== 'straight'))) v = { ...v, pts: 0, b: true }
     const visit: Visit = { s: turn, p: view.currentPlayer ?? parts[turn].playerIds[0], ...v }
     const visits = [...state.visits, visit]
     const after = replay(s, state.startSide, visits, [parts[0].playerIds, parts[1].playerIds])
@@ -220,13 +228,13 @@ function InputPanel({
     if (check.checkout) {
       if (s.outMode === 'straight') {
         if (check.minDarts >= 3) commit({ pts: thrown, th: thrown, d: 3, dd: 0, c: true })
-        else setPrompt({ kind: 'checkout', thrown, minDarts: check.minDarts, darts: null })
-      } else if (check.minDarts >= 3) setPrompt({ kind: 'checkout', thrown, minDarts: 3, darts: 3 })
-      else setPrompt({ kind: 'checkout', thrown, minDarts: check.minDarts, darts: null })
+        else setPrompt({ kind: 'checkout', at, thrown, minDarts: check.minDarts, darts: null })
+      } else if (check.minDarts >= 3) setPrompt({ kind: 'checkout', at, thrown, minDarts: 3, darts: 3 })
+      else setPrompt({ kind: 'checkout', at, thrown, minDarts: check.minDarts, darts: null })
       return
     }
     if (shouldAskDoubleDarts(rem, thrown, s.outMode, check.bust)) {
-      setPrompt({ kind: 'double', thrown, bust: check.bust })
+      setPrompt({ kind: 'double', at, thrown, bust: check.bust })
       return
     }
     commit({ pts: check.bust ? 0 : thrown, th: thrown, d: 3, dd: 0, b: check.bust || undefined })
@@ -577,7 +585,25 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
   const [pending, setPending] = useState<Dart[]>([])
   const m = tv?.byId[mid]
 
-  const state: MatchState = useMemo(() => m?.state ?? { id: mid, tid: id, startSide: null, visits: [], updatedAt: 0 }, [m?.state, mid, id])
+  // Eigene Eingaben sofort anzeigen, ohne auf die Rückmeldung des Speichers zu warten
+  // (bei Firebase kann die einen Moment dauern). Sobald der Speicher den Stand
+  // bestätigt hat, gilt wieder der gespeicherte Stand – auch für andere Geräte.
+  const [local, setLocal] = useState<MatchState | null>(null)
+  const remote = m?.state
+  const confirmed = !!local && !!remote && remote.updatedAt >= local.updatedAt
+  if (confirmed) setLocal(null)
+  const state: MatchState = useMemo(
+    () => (local && !confirmed ? local : (remote ?? { id: mid, tid: id, startSide: null, visits: [], updatedAt: 0 })),
+    [local, confirmed, remote, mid, id],
+  )
+  const sideIds = (pid: ID | null | undefined) => tv?.t.participants.find((p) => p.id === pid)?.playerIds ?? []
+  const sidesKey = `${sideIds(m?.a).join()}|${sideIds(m?.b).join()}`
+  const matchSettings = tv?.t.settings.match
+  const localView = useMemo(() => {
+    if (!matchSettings || !local || confirmed) return null
+    const [a, b] = sidesKey.split('|').map((x) => (x ? x.split(',') : []))
+    return replay(matchSettings, state.startSide ?? null, state.visits ?? [], [a, b])
+  }, [matchSettings, local, confirmed, state, sidesKey])
 
   if (tv === undefined) return <div className="page-loading">Lade Spiel …</div>
   if (!tv || !m)
@@ -606,14 +632,18 @@ function MatchScreen({ id, mid }: { id: string; mid: string }) {
     )
   }
 
-  const view = m.view
+  const view = localView ?? m.view
   const parts = [m.a, m.b].map((pid) => tv.t.participants.find((p) => p.id === pid)!) as [Participant, Participant]
-  const save = (visits: Visit[]) => {
-    store.saveMatch({ ...state, visits, updatedAt: Date.now() }).catch(reportSaveError)
+  const write = (next: Omit<MatchState, 'updatedAt'>) => {
+    // Zeitstempel immer größer als der letzte, damit die Reihenfolge eindeutig ist
+    const doc: MatchState = { ...next, updatedAt: Math.max(Date.now(), state.updatedAt + 1) }
+    setLocal(doc)
+    store.saveMatch(doc).catch(reportSaveError)
   }
+  const save = (visits: Visit[]) => write({ ...state, visits })
   const planned = tv.boards.boardOf[mid]
   const start = (side: Side, board: number) => {
-    store.saveMatch({ ...state, startSide: side, board, updatedAt: Date.now() }).catch(reportSaveError)
+    write({ ...state, startSide: side, board })
     // anderes Board gewählt: das dort eingeplante Spiel tauscht den Platz
     const other = tv.boards.slots[board - 1]?.next
     if (board !== planned && other && other.plan.id !== mid) store.setMatchBoards(tv.t.id, [{ matchId: other.plan.id, board: planned ?? null }]).catch(reportSaveError)

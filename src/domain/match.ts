@@ -75,11 +75,18 @@ export function replay(settings: MatchSettings, startSide: Side | null, visits: 
     winner: null,
   })
   let cur: LegView | null = newLeg()
+  const legRem: [number, number] = [settings.startScore, settings.startScore]
 
-  for (const v of visits) {
+  for (const raw of visits) {
     if (!cur) break
+    // Unmögliche Aufnahmen (z. B. 30 bei 24 Rest) zählen als überworfen
+    let v = raw
+    const left = legRem[v.s] - v.pts
+    if (!v.c && v.pts > 0 && (left <= 0 || (left === 1 && settings.outMode !== 'straight'))) v = { ...v, pts: 0, b: true }
+    legRem[v.s] -= v.pts
     cur.visits.push(v)
     if (v.c) {
+      legRem[0] = legRem[1] = settings.startScore
       cur.winner = v.s
       view.legs.push(cur)
       view.legsWonInSet[v.s]++
